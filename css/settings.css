@@ -1,0 +1,15 @@
+dialog h2+p+p{margin-top:8px}
+.first summary{cursor:pointer;color:var(--mute)}.first p{white-space:pre-line;font-weight:400;padding:8px 0}
+.lnk{height:auto;padding:0;display:inline;text-decoration:underline}
+@media print{@page{margin:16mm}}
+/* Settings */
+dialog.set-dlg{width:min(740px,calc(100vw - 24px))}
+.set-dlg section h3{margin:0}.set-dlg fieldset{border:0;padding:0;margin:0;min-width:0}.set-dlg legend{padding:0;margin-bottom:8px;font-size:13px;color:var(--mute)}
+.srow{display:flex;align-items:center;gap:16px;min-height:42px}.srow+.srow{border-top:1px solid var(--line);padding-top:17px}.srow>div:first-child{flex:1;display:grid;gap:2px;min-width:0}.srow b{font-size:14.5px;font-weight:500}.srow small{white-space:normal;font-size:13px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}.srow>span{display:flex;gap:6px;flex:none}.srow button{flex:none}.srow .soft{height:36px;padding:0 14px}.srow .seg .ic{width:15px;height:15px;margin-right:6px}
+@media(max-width:759px){.srow{gap:12px}.srow:has(>span button+button){flex-wrap:wrap}.srow:has(>span button+button)>div:first-child{flex:1 0 100%}}
+#brand{min-height:44px}
+/* Lists inside a window never scroll sideways, and their rows stay inside. */
+.alist{overflow:hidden auto;scrollbar-width:thin}*{scrollbar-color:color-mix(in srgb,var(--mute) 45%,transparent) transparent}dialog{scrollbar-width:thin}
+.alist:not(.demos){display:flex;flex-direction:column;gap:4px}.alist>*{flex:none}
+.lang{flex:none}html[lang=bn] body{line-height:1.550}html[lang=bn] h1,html[lang=bn] h2{letter-spacing:0;line-height:1.300}
+@media(max-width:759px) and (max-height:700px){.srow+.srow{padding-top:12px}}
