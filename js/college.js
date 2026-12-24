@@ -54,13 +54,28 @@ function board(){
 // Why the university pays for this: it looks for talented people. An admin turns this on, because it speaks for the university.
 const careerOn=()=>!!(net?net.career:db.research.career);
 const careerHTML=()=>careerOn()?`<section class="career"><div><h2>We are looking for people who want to go far.</h2><p>The university pays for these projects to find talented people and help them into advanced jobs, in large companies, here and abroad. If that is the work you want, this is for you.</p></div><ol><svg viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true"><path d="M125 107C250 104 290 88 375 78S540 58 625 45S790 22 875 9"/></svg><li><i></i><b>Do one topic well</b></li><li><i></i><b>A teacher verifies it</b></li><li><i></i><b>The university notices you</b></li><li><i></i><b>A good job, here or abroad</b></li></ol><small>Nobody can promise a job. Good work gives you a real chance.</small></section>`:"";
+// The banner: a mountain drawn in fine lines, like an engraving in an old atlas. Its summit is the highest reward.
+const PEAK=(()=>{
+ const W=900,ROWS=54,hill=(x,y,cx,cy,w,h)=>h*Math.exp(-((x-cx)**2+((y-cy)*1.15)**2)/w),fold=(x,y,f,p)=>1-Math.abs(Math.sin(x*f+Math.sin(y*f*.7+p)*1.3+p));
+ const up=(x,y)=>{const b=hill(x,y,.12,.4,.022,.62)+hill(x,y,.1,.42,.1,.46)+hill(x,y,-.38,.52,.045,.36)+hill(x,y,.58,.3,.05,.4)+hill(x,y,.42,.72,.05,.2)+hill(x,y,-.72,.25,.06,.24);
+  return b*(.66+.22*fold(x,y,9,.4)+.13*fold(x+y,y,19,1.7)+.06*fold(x-y,y,41,.9))+.012*fold(x,y,13,2)};
+ let l="",top=[0,1e3];
+ for(let r=0;r<ROWS;r++){const y=r/(ROWS-1),sc=.62+.5*y,base=250+330*y**1.35,p=[];
+  for(let i=0;i<=230;i++){const x=i/95-1,X=W/2+x*W*.62*sc,Y=base-up(x,y)*330*sc;p.push(X.toFixed(1)+" "+Y.toFixed(1));if(Y<top[1])top=[X,Y]}
+  l+=`<path d="M${p.join("L")}"/>`}
+ return{l,x:top[0],y:top[1]};
+})();
+function summit(l){
+ const c=[...l].sort((a,b)=>b.amount-a.amount)[0];
+ return`<div class="peak"><svg viewBox="0 0 900 600" aria-hidden="true"><defs><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="${PEAK.y|0}" x2="0" y2="590"><stop stop-color="#fff6e0"/><stop offset=".3" stop-color="#d9d3bd" stop-opacity=".8"/><stop offset=".62" stop-color="#8fae9f" stop-opacity=".42"/><stop offset="1" stop-color="#8fae9f" stop-opacity="0"/></linearGradient></defs><g stroke="url(#pk)">${PEAK.l}</g></svg>${c?.amount?`<button class="top1" style="left:${(PEAK.x/9).toFixed(2)}%;top:${(PEAK.y/6).toFixed(2)}%" data-act="uCall" data-id="${c.id}"><span><small>Highest reward</small><b>${taka(c.amount)}</b></span><i></i></button>`:""}</div>`;
+}
 const finished=()=>[...R().works].filter(w=>w.status==="verified").sort((a,b)=>(b.when||"").localeCompare(a.when||"")||b.id-a.id);
 
 // The first page anyone sees, before signing in.
 function landing(){
- const l=sortCalls(offered()).filter(canTake),f=finished(),m=l.map(c=>c.amount).filter(Boolean).sort((a,b)=>a-b),back=l.some(c=>c.back),mp=Math.max(0,...l.filter(c=>c.kind==="paper").map(c=>c.amount));
- return`<div class="land"><header class="uhero"><div>${orgName()?`<p class="org" dir="auto">${esc(orgName())}</p>`:""}<h1><span>Pick a topic.</span> <span>Do the research.</span> <span>Get the reward.</span></h1><p class="lead">Your university offers the topics. Choose one, register, and write your paper or build your project here.</p>${m.length>1?`<p class="range"><small>Rewards</small><b>${taka(m[0])}</b><i></i><b>${taka(m.at(-1))}</b></p>`:""}<div class="hold"><button class="solid" data-act="uDown">See the topics</button>${net?'<button class="soft" data-act="nGate" data-v="login">Sign in</button>':""}${f.length?'<button class="soft" data-act="uTab" data-v="lib">See finished papers</button>':""}</div></div>
- ${l.length>1?`<div class="fan" aria-hidden="true">${[...l].sort((a,b)=>b.amount-a.amount).slice(0,3).reverse().map(c=>`<div class="k-${c.kind}"><span>${WORK_KIND[c.kind][0]}</span><b dir="auto">${esc(c.title)}</b><i></i><strong>${prizeParts(c)[0]||""}</strong></div>`).join("")}</div>`:""}</header>
+ const l=sortCalls(offered()).filter(canTake),f=finished(),back=l.some(c=>c.back),mp=Math.max(0,...l.filter(c=>c.kind==="paper").map(c=>c.amount));
+ return`<div class="land"><header class="uhero"><div>${orgName()?`<p class="org" dir="auto">${esc(orgName())}</p>`:""}<h1><span>Pick a topic.</span> <span>Do the research.</span> <span>Get the reward.</span></h1><p class="lead">Your university offers the topics. Choose one, register, and write your paper or build your project here.</p><div class="hold"><button class="solid" data-act="uDown">See the topics</button>${net?'<button class="soft" data-act="nGate" data-v="login">Sign in</button>':""}${f.length?'<button class="soft" data-act="uTab" data-v="lib">See finished papers</button>':""}</div></div>
+ ${summit(l)}</header>
  ${careerHTML()}
  <section id="uTopics"><h2>Open topics</h2>${board()}</section>
  ${mp||back?`<section class="pays"><h2>What you get</h2><div>${mp?`<div><b>Research paper</b><strong>Up to ${taka(mp)}</strong><p>Each topic shows its own reward. You get it when a teacher verifies your work.</p></div>`:""}${back?`<div class="dark1"><b>Project or project tutorial</b><strong>Full cost back + 10%</strong><p>Keep your receipts. If you spend ${taka(20000)}, you get ${taka(22000)}.</p></div>`:""}</div></section>`:""}

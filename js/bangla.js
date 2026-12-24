@@ -814,6 +814,7 @@ There is no research in this backup=এই ব্যাকআপে কোনো
 This file is not a Wisdom Atlas backup=এটি Wisdom Atlas-এর ব্যাকআপ ফাইল নয়
 This backup has a password. Open it in Canvas Atlas, remove the lock, and make a new one.=এই ব্যাকআপে পাসওয়ার্ড আছে। Canvas Atlas-এ খুলে লক সরিয়ে নতুন একটি বানান।
 {} registered,={} জন রেজিস্টার করেছে,
+Highest reward=সর্বোচ্চ পুরস্কার
 #units
 report not shared yet=টি রিপোর্ট এখনো পাঠানো হয়নি
 late action=টি কাজের সময় পেরিয়ে গেছে
