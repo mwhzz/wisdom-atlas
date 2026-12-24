@@ -60,7 +60,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&net?.read
 async function enter(d){
  clearTimeout(pt);const want=net.want;Object.assign(net,{me:d.user,setup:d.setup,open:d.open,signup:d.signup,org:d.org||"",career:!!d.career,want:0,drev:0,dsent:undefined,maxFile:d.maxFile,down:false,gate:"",say:"",ready:false,ver:0,epoch:"",data:{...emptyResearch(),...d.board}});rs={...rs,tab:"",all:false,bd:undefined,topic:0,work:0,mode:"browse",q:"",f:noF(),me:d.user?.name};
  if(d.user){const s=await kvGet(draftKey()).catch(()=>null);if(s)try{const x=JSON.parse(s),old=x.blocks?{rev:0,sent:false,draft:x}:x;Object.assign(net,{drev:old.rev,dsent:old.sent});net.data.draft=old.draft}catch(e){}if(net.dsent!==false)net.dsent=true}
- if(d.user||d.open)await sync();if(d.user&&net.dsent===false)await pullDraft().catch(()=>{});redraw();if(want&&d.user&&callOf(want)){if(roleNow()==="student")regForm(want);else openCall(want)}
+ if(d.user||d.open)await sync();if(d.user&&net.dsent===false)await pullDraft().catch(()=>{});redraw();if(net.idea&&d.user){net.idea=false;if(roleNow()==="student"&&!myStart())ideaForm()}else if(want&&d.user&&callOf(want)){if(roleNow()==="student")regForm(want);else openCall(want)}
 }
 async function netStart(){
  if(!document.querySelector('meta[name="atlas-server"]'))return;net={data:emptyResearch(),ver:0};document.body.dataset.net="1";

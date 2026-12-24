@@ -49,7 +49,7 @@ function board(){
  const l=offered().filter(c=>staff()||canTake(c)||R().starts.some(s=>s.mine&&s.call===c.id)),d=rs.bd??myDept(),deps=kids(0).filter(t=>l.some(c=>rootOf(c.topic)?.id===t.id)),shown=sortCalls(l.filter(c=>(!d||rootOf(c.topic)?.id===d)&&(!rs.bk||c.kind===rs.bk)));
  const chip=(id,n)=>`<button data-act="uDep" data-id="${id}" class="chip1${d===id?" on":""}" aria-pressed="${d===id}"><span${id?' dir="auto"':""}>${n}</span></button>`;
  return`<div class="ubar">${deps.length>1||d?`<div class="chips2">${chip(0,"All departments")}${uniq([...(d&&topicOf(d)?[topicOf(d)]:[]),...deps]).map(t=>chip(t.id,esc(t.name))).join("")}</div>`:"<span></span>"}${uniq(l.map(c=>c.kind)).length>1?`<div class="seg">${[["","Everything"],...Object.entries(WORK_KIND).filter(([k])=>l.some(c=>c.kind===k)).map(([k,[n]])=>[k,n])].map(([k,n])=>`<button data-act="uKind" data-v="${k}" class="${(rs.bk||"")===k?"on":""}" aria-pressed="${(rs.bk||"")===k}">${n}</button>`).join("")}</div>`:""}</div>
- ${shown.length?`<div class="tkts">${shown.map(ticket).join("")}</div>`:`<div class="zero"><h2>${l.length?"No topic here right now.":"No topics are offered yet."}</h2><p>${staff()?"Offer one, and students can register for it.":l.length?"Look in all departments, or come back soon.":"Your teachers add them here. Come back soon."}</p>${l.length?'<div><button class="soft" data-act="uDep" data-id="0">All departments</button></div>':""}</div>`}`;
+ ${shown.length?`<div class="tkts">${shown.map(ticket).join("")}${mayIdea()?ideaCard():""}</div>`:`<div class="zero"><h2>${l.length?"No topic here right now.":"No topics are offered yet."}</h2><p>${staff()?"Offer one, and students can register for it.":l.length?"Look in all departments, or come back soon.":"Your teachers add them here. Come back soon."}</p>${l.length?'<div><button class="soft" data-act="uDep" data-id="0">All departments</button></div>':""}</div>${mayIdea()&&kids(0).length?`<div class="tkts">${ideaCard()}</div>`:""}`}`;
 }
 // Why the university pays for this: it looks for talented people. An admin turns this on, because it speaks for the university.
 const careerOn=()=>!!(net?net.career:db.research.career);
@@ -57,30 +57,34 @@ const careerHTML=()=>careerOn()?`<section class="career"><div><h2>We are looking
 // The banner: a mountain drawn in fine lines, like an engraving in an old atlas. Its summit is the highest reward.
 const PEAK=(()=>{
  const W=900,ROWS=54,hill=(x,y,cx,cy,w,h)=>h*Math.exp(-((x-cx)**2+((y-cy)*1.15)**2)/w),fold=(x,y,f,p)=>1-Math.abs(Math.sin(x*f+Math.sin(y*f*.7+p)*1.3+p));
- const up=(x,y)=>{const b=hill(x,y,.12,.4,.022,.62)+hill(x,y,.1,.42,.1,.46)+hill(x,y,-.38,.52,.045,.36)+hill(x,y,.58,.3,.05,.4)+hill(x,y,.42,.72,.05,.2)+hill(x,y,-.72,.25,.06,.24);
+ const up=(x,y)=>{const b=hill(x,y,.12,.4,.022,.62)+hill(x,y,.1,.42,.1,.46)+hill(x,y,-.36,.34,.018,.3)+hill(x,y,-.38,.46,.06,.3)+hill(x,y,.58,.3,.05,.4)+hill(x,y,.42,.72,.05,.2)+hill(x,y,-.72,.25,.06,.24);
   return b*(.66+.22*fold(x,y,9,.4)+.13*fold(x+y,y,19,1.7)+.06*fold(x-y,y,41,.9))+.012*fold(x,y,13,2)};
- const N=231,at=new Float32Array(ROWS*N*4);let top=[0,1e3],k=0;
+ const N=151,at=new Float32Array(ROWS*N*4);const best=(a,b)=>{let t=[0,1e3];for(let j=0;j<at.length;j+=4){const Y=at[j+1]-at[j+2];if(at[j]>a&&at[j]<b&&Y<t[1])t=[at[j],Y]}return t};let k=0;
  for(let r=0;r<ROWS;r++){const y=r/(ROWS-1),sc=.62+.5*y,base=250+330*y**1.35;
-  for(let i=0;i<N;i++,k+=4){const x=i/95-1,h=up(x,y);at[k]=W/2+x*W*.62*sc;at[k+1]=base;at[k+2]=h*330*sc;at[k+3]=Math.max(0,1-h*2.6)*sc;if(base-at[k+2]<top[1])top=[at[k],base-at[k+2]]}}
- return{at,N,ROWS,x:top[0],y:top[1]};
+  for(let i=0;i<N;i++,k+=4){const x=i/62-1,h=up(x,y);at[k]=W/2+x*W*.62*sc;at[k+1]=base;at[k+2]=h*330*sc;at[k+3]=Math.max(0,1-h*4)*sc*(.3+.7*y)}}
+ const top=best(0,W);return{at,N,ROWS,x:top[0],y:top[1],left:best(230,350),right:best(640,760)};
 })();
+// Three summits, three things worth knowing. Only the highest one is loud.
 function summit(l){
- const c=[...l].sort((a,b)=>b.amount-a.amount)[0];
- return`<div class="peak"><canvas aria-hidden="true"></canvas>${c?.amount?`<button class="top1${livePeak.up?" up":""}" style="left:${(PEAK.x/9).toFixed(2)}%;top:${(PEAK.y/6).toFixed(2)}%" data-act="uCall" data-id="${c.id}"><span><small>Highest reward</small><b>${taka(c.amount)}</b></span><i></i></button>`:""}</div>`;
+ const c=[...l].sort((a,b)=>b.amount-a.amount)[0],p=l.filter(c=>c.back).sort((a,b)=>b.cap-a.cap)[0],
+  spot=(k,[x,y],act,small,big)=>`<button class="top1 ${k}${livePeak.up?" up":""}" style="left:${(x/9).toFixed(2)}%;top:${(y/6).toFixed(2)}%" ${act}><span><small>${small}</small><b>${big}</b></span><i></i></button>`;
+ return`<div class="peak"><canvas aria-hidden="true"></canvas>${c?.amount?spot("",[PEAK.x,PEAK.y],`data-act="uCall" data-id="${c.id}"`,"Highest reward",taka(c.amount)):""}${p?spot("low r",PEAK.right,`data-act="uCall" data-id="${p.id}"`,"For projects","Cost back + 10%"):""}${l.length>1?spot("low l",PEAK.left,'data-act="uDown"',"Open now",plural(l.length,"topic")):""}</div>`;
 }
 // The mountain rises once, then slow waves pass over the low ground. It rests while nobody can see it, and for good on a computer that cannot keep up.
 function livePeak(){
  cancelAnimationFrame(livePeak.f);livePeak.eye?.disconnect();const cv=document.querySelector(".peak canvas");if(!cv)return;
- const g=cv.getContext("2d"),{at,N,ROWS}=PEAK,still=matchMedia("(prefers-reduced-motion:reduce)").matches,ink=getComputedStyle(cv).getPropertyValue("--ink")||"#081a16";let seen=true,last=0,slow=0;
+ const g=cv.getContext("2d"),{at,N,ROWS}=PEAK,still=matchMedia("(prefers-reduced-motion:reduce)").matches;let seen=true,last=0,slow=0;
  let t0=0;const rise=t=>still||livePeak.up?1:!t0?0:1-(1-Math.min(1,Math.max(0,(t-t0)/1900)))**4;
  function paint(t){
-  const d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,z=w/900*d,W=Math.round(w*d),H=Math.round(cv.clientHeight*d);if(!W)return;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
-  g.setTransform(z,0,0,z,0,0);g.clearRect(0,0,900,600);const c=g.createLinearGradient(0,PEAK.y,0,590);[[0,"#fff6e0"],[.3,"#d9d3bdcc"],[.62,"#8fae9f6b"],[1,"#8fae9f00"]].forEach(x=>c.addColorStop(...x));
-  g.strokeStyle=c;g.fillStyle=ink;g.lineWidth=innerWidth<760?1.3:1.05;g.lineJoin="round";const up=rise(t),s=still?0:t/1000;
-  for(let r=0,k=0;r<ROWS;r++){g.beginPath();for(let i=0;i<N;i++,k+=4){const x=at[k],v=at[k+3],y=at[k+1]-at[k+2]*up-(v?v*(5.5*Math.sin(x*.016+r*.21-s*.85)+3*Math.sin(x*.031-r*.13+s*.6)):0);i?g.lineTo(x,y):g.moveTo(x,y)}g.fill();g.stroke()}
-  if(up===1&&!livePeak.up||still)livePeak.up=true;if(up>.8)cv.nextElementSibling?.classList.add("up");
+  const d=Math.min(1.5,devicePixelRatio||1),w=cv.clientWidth,z=w/900*d,W=Math.round(w*d),H=Math.round(cv.clientHeight*d);if(!W)return;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  g.setTransform(z,0,0,z,0,0);g.clearRect(0,0,900,600);const c=g.createLinearGradient(0,PEAK.y,0,590);[[0,"#fff6dc"],[.16,"#f2d493"],[.4,"#c79f5ec4"],[.7,"#5f9a7f66"],[1,"#2f7a5f00"]].forEach(x=>c.addColorStop(...x));
+  g.strokeStyle=c;g.fillStyle="#000";g.lineWidth=innerWidth<760?1.3:1.05;g.lineJoin="round";const up=rise(t),s=still?0:t/1000;
+  for(let r=0,k=0;r<ROWS;r++){g.beginPath();for(let i=0;i<N;i++,k+=4){const x=at[k],v=at[k+3],y=at[k+1]-at[k+2]*up-(v?v*(5.5*Math.sin(x*.016+r*.21-s*.85)+3*Math.sin(x*.031-r*.13+s*.6)):0);i?g.lineTo(x,y):g.moveTo(x,y)}g.globalCompositeOperation="destination-out";g.fill();g.globalCompositeOperation="source-over";g.stroke()}
+  // Both sides fade out.
+  const m=g.createLinearGradient(0,0,900,0);(innerWidth>900?[.2,.5,.82,1]:[.06,.32,.74,.95]).forEach((x,i)=>m.addColorStop(x,i%3?"#000":"#0000"));g.globalCompositeOperation="destination-in";g.fillStyle=m;g.fillRect(0,0,900,600);g.globalCompositeOperation="source-over";
+  if(up===1&&!livePeak.up||still)livePeak.up=true;if(up>.8)cv.parentElement.querySelectorAll(".top1").forEach(x=>x.classList.add("up"));
  }
- const step=t=>{if(!cv.isConnected||!seen)return;if(t-last>30||rise(t)<1){if(last&&t-last>90&&++slow>20&&livePeak.up)return;last=t;paint(t)}livePeak.f=requestAnimationFrame(step)};
+ const step=t=>{if(!cv.isConnected||!seen)return;if(t-last>30||rise(t)<1){if(last&&livePeak.up){slow=Math.max(0,slow+(t-last>44?1:-1));if(slow>20)return}last=t;paint(t)}livePeak.f=requestAnimationFrame(step)};
  paint(0);livePeak.eye=new ResizeObserver(()=>paint(t0?performance.now():0));livePeak.eye.observe(cv);if(still)return;
  const io=new IntersectionObserver(([e])=>{seen=e.isIntersecting;cancelAnimationFrame(livePeak.f);if(seen){last=0;t0||=performance.now();livePeak.f=requestAnimationFrame(step)}});io.observe(cv);const ro=livePeak.eye;livePeak.eye={disconnect(){ro.disconnect();io.disconnect()}};
 }
@@ -142,7 +146,7 @@ function callPage(c){
  ${reads.length?`<section><h2>Good to read first</h2><div class="wgrid">${reads.map(w=>workCard(w,false)).join("")}</div></section>`:""}
  ${!st&&(me||!shut)?`<div class="regbar"><div><b dir="auto">${esc(c.title)}</b><small>${prizeParts(c)[0]||"Your name in the library"}</small></div>${act1}</div>`:""}</article>`;
 }
-const topicsPage=()=>`<header class="th1"><h1>Topics</h1><div class="hold">${staff()?'<button class="solid" data-act="uOffer">Offer a topic</button>':roleNow()==="student"&&!myStart()?'<button class="soft" data-act="uIdea">I have my own idea</button>':""}</div></header>${board()}`;
+const topicsPage=()=>`<header class="th1"><h1>Topics</h1><div class="hold">${staff()?'<button class="solid" data-act="uOffer">Offer a topic</button>':""}</div></header>${board()}`;
 
 // Student: the one topic they are working on, and the next thing to do.
 function myCard(s){
@@ -166,7 +170,7 @@ function studentHome(){
  if(!myDept()&&kids(0).length>1&&!myStarts().length)return`<div class="ask1"><h1>Which department are you in?</h1><p class="lead">You will see its topics and papers first. You can still open the others.</p><div class="subs">${kids(0).map(t=>`<button class="sub" data-act="uDept" data-id="${t.id}"><b dir="auto">${esc(t.name)}</b></button>`).join("")}</div></div>`;
  const s=myStart(),done=myStarts().filter(s=>stateOf(s)==="done"),ds=under1(myDept()||0),l=sortCalls(offered().filter(c=>canTake(c)&&(!myDept()||ds.has(c.topic)))).slice(0,3);
  const read1=s?nearWorks(callOf(s.call),s.work):[];
- return`${s?myCard(s):`<header class="th1"><div><h1>${done.length?"Choose your next topic":"Choose your topic"}</h1><p class="lead">Register for one, and it becomes your work here.</p></div><div class="hold"><button class="soft" data-act="uIdea">I have my own idea</button></div></header><section>${l.length?`<div class="tkts">${l.map(ticket).join("")}</div>`:`<p class="mute">Your department has no open topic right now.</p>`}<button class="soft allt" data-act="uTab" data-v="topics">See all topics</button></section>`}
+ return`${s?myCard(s):`<header class="th1"><div><h1>${done.length?"Choose your next topic":"Choose your topic"}</h1><p class="lead">Register for one, and it becomes your work here.</p></div></header><section>${l.length?"":`<p class="mute">Your department has no open topic right now.</p>`}<div class="tkts">${l.map(ticket).join("")}${ideaCard()}</div><button class="soft allt" data-act="uTab" data-v="topics">See all topics</button></section>`}
  ${read1.length?`<section><h2>Good to read first</h2><div class="wgrid">${read1.map(w=>workCard(w,false)).join("")}</div></section>`:""}
  ${done.length?`<section><h2>Finished</h2><div class="gaps">${done.map(s=>{const c=callOf(s.call);return`<div><span><b dir="auto">${esc(c.title)}</b><small>${hasPrize(c)?`<span>${hasMoney(c)?taka(s.given?s.paid:owedTo(s)):esc(c.reward)}</span>, <span>${s.given?"reward received":"reward on its way"}</span>`:"Verified"}</small></span><button class="soft" data-act="uOpen" data-id="${s.id}">Open</button></div>`}).join("")}</div></section>`:""}`;
 }
@@ -231,12 +235,29 @@ function regForm(id){
   const l=(d.names||"").split(net?/[\s,]+/:/[\n,]+/).map(x=>x.trim()).filter(Boolean),me1=(d.me||"").trim();if(!net&&!me1)return errSay("Enter your name.");
   return holdForm(mut("start.add",{id,names:l},()=>{const r=R();r.me={name:me1,dept:r.me?.dept||rootOf(c.topic)?.id||0};r.starts.push({id:uid(),call:id,paid:0,costs:[],names:[me1,...l],people:[],mine:true,work:0,at:isoToday(),given:false})},"This is your topic now").then(r=>{if(!r.error){rs.tab="home";rs.mode="browse";drawResearch()}return r}))});
 }
+// A student's own idea. It turns into a topic card beside the form while they type.
+const IDEA={paper:["Find something out","Why do phone batteries die faster in winter?"],project:["Build something","A wheelchair that climbs one step"],tutorial:["Show how to make it","How to build a water sensor at home"]};
+let ideaKept={};// What was typed stays when the window is closed, for the same person only.
 function ideaForm(){
  const now1=myStart();if(now1)return regForm(now1.call);
- openDialog(`<h2>Your own idea</h2>${kindPick("paper")}<label>Topic<input name="title" dir="auto" autocomplete="off" autofocus></label><label>What do you want to find out or build?<textarea name="about" rows="3" dir="auto"></textarea></label><label>Department<select name="topic">${topicOpts(myDept())}</select></label>${net?"":`<label>Your name<input name="me" value="${esc(db.research.me?.name||"")}" autocomplete="name" dir="auto"></label>`}<p class="err" role="alert" hidden></p>${FOOT("Send to a teacher")}`,d=>{
-  const v={title:d.title.trim(),about:d.about.trim(),kind:d.kind,topic:+d.topic},me1=(d.me||"").trim();if(!v.title)return errSay("Give the topic a name.");if(!net&&!me1)return errSay("Enter your name.");
-  return holdForm(mut("call.own",v,()=>{const r=R(),id=uid();r.me={name:me1,dept:r.me?.dept||rootOf(v.topic)?.id||0};r.calls.push({id,...v,reward:"",amount:0,back:false,cap:0,due:"",seats:1,open:false,own:true,ok:false,say:"",teacher:"",at:isoToday()});r.starts.push({id:uid(),call:id,paid:0,costs:[],names:[me1],people:[],mine:true,work:0,at:isoToday(),given:false})},"Sent. You can already start.").then(r=>{if(!r.error){rs.tab="home";drawResearch()}return r}))});
+ const k={kind:"paper",title:"",about:"",me:db.research.me?.name||"",...(ideaKept.who===net?.me?.id?ideaKept:{})},opts=topicOpts(+k.topic||myDept());
+ openDialog(`<aside aria-hidden="true"><p>It will look like this</p><div class="iprev"></div><ol><li>You send it</li><li>A teacher answers</li><li>It becomes your topic</li></ol></aside><div class="iform"><header><h2>What is your idea?</h2><p>It does not have to be perfect. Two lines are enough.</p></header>
+ <fieldset class="ikind"><legend>What should come out of it?</legend>${Object.entries(WORK_KIND).map(([v,[n,i]])=>`<label><input type="radio" name="kind" value="${v}"${v===k.kind?" checked":""}><span>${icon(i)}<b>${n}</b><small>${IDEA[v][0]}</small></span></label>`).join("")}</fieldset>
+ <label class="ibig">Name your idea<input name="title" maxlength="200" dir="auto" autocomplete="off" autofocus value="${esc(k.title)}"></label>
+ <label>What do you want to find out or build?<textarea name="about" rows="4" dir="auto" placeholder="Who has this problem, and how would you try to solve it?">${esc(k.about)}</textarea></label>
+ <div class="${net?"":"two"}"><label>Department<select name="topic">${opts}</select></label>${net?"":`<label>Your name<input name="me" value="${esc(k.me)}" autocomplete="name" dir="auto"></label>`}</div>
+ <p class="err" role="alert" hidden></p>${FOOT("Send to a teacher")}</div>`,d=>{
+  const v={title:d.title.trim(),about:d.about.trim(),kind:d.kind,topic:+d.topic},me1=(d.me||"").trim();if(!v.title)return errSay("Give your idea a name.");if(!net&&!me1)return errSay("Enter your name.");
+  return holdForm(mut("call.own",v,()=>{const r=R(),id=uid();r.me={name:me1,dept:r.me?.dept||rootOf(v.topic)?.id||0};r.calls.push({id,...v,reward:"",amount:0,back:false,cap:0,due:"",seats:1,open:false,own:true,ok:false,say:"",teacher:"",at:isoToday()});r.starts.push({id:uid(),call:id,paid:0,costs:[],names:[me1],people:[],mine:true,work:0,at:isoToday(),given:false})},"Sent. You can already start.").then(r=>{if(!r.error){ideaKept={};rs.tab="home";rs.mode="browse";drawResearch()}return r}))},"idea");
+ const f=dlg.querySelector("form"),show=()=>{
+  const d=Object.fromEntries(new FormData(f)),[n,i]=WORK_KIND[d.kind],by=net?net.me?.name:d.me;ideaKept={...d,who:net?.me?.id};f.elements.title.placeholder=IDEA[d.kind][1];
+  dlg.querySelector(".iprev").innerHTML=`<div class="tkt k-${d.kind}"><div class="tmain"><span class="tkind">${icon(i)}<span>${n}</span><i>·</i><span dir="auto">${esc(rootOf(+d.topic)?.name||"")}</span></span><b dir="auto"${d.title.trim()?"":' class="wait1"'}>${esc(d.title.trim())||"Your idea"}</b><span class="tabout" dir="auto">${esc(d.about.trim())}</span>${KIND_ART[d.kind]||""}</div><div class="stub"><dl><div><dt>Idea from</dt>${(by||"").trim()?`<dd dir="auto">${esc(by.trim())}</dd>`:"<dd>You</dd>"}</div></dl></div></div>`};
+ f.addEventListener("input",show);show();
 }
+// Anyone may have an idea, so visitors find the way in here too. They get an account, or a name, first.
+const mayIdea=()=>!staff()&&!myStart();
+const ideaCard=()=>`<button class="tkt inew" data-act="uIdea"><i>${icon("plus")}</i><span><b>Do you have an idea of your own?</b><small>Is something missing here? Tell us what you want to find out or build. A teacher reads every idea.</small></span><em>Share your idea</em></button>`;
+function askIdea(){if(net&&!net.me){net.idea=true;net.want=0;net.gate="join";net.say="";return drawResearch()}if(!net&&rs.role==="visitor"){rs.role="student";rs.me=db.research.me?.name}ideaForm()}
 // Several departments at once. The usual sections are guessed from the name and can be changed later.
 const TPL_WORDS=[["medicine",/medic|health|nurs|dent|pharm|clinic|public health|মেডি|চিকিৎ|স্বাস্থ্য|ফার্ম|নার্স/i],["microbiology",/micro|bio|genet|agri|মাইক্রো|জীব|কৃষি/i],["computing",/comput|software|data|cse|\bit\b|information tech|কম্পি|সফট/i],["engineering",/engineer|mechan|electr|civil|architect|textile|eee|robot|ইঞ্জি|প্রকৌ|মেকা|যন্ত্র|তড়িৎ/i],["business",/business|econom|account|financ|market|management|bba|ব্যবসা|অর্থ|হিসাব|মার্কে/i],["science",/physic|chemis|math|statist|environ|science|পদার্থ|রসায়ন|গণিত|বিজ্ঞান/i],["arts",/law|english|bangla|history|art|social|politic|journal|islam|philos|আইন|বাংলা|ইতিহাস|সমাজ|কলা/i]];
 const guessTpl=n=>TPL_WORDS.find(x=>x[1].test(n))?.[0]||"general";
@@ -269,8 +290,8 @@ Object.assign(ACT,{
  uAll(e){rs.all=e.dataset.v==="1";rs.topic=0;rs.f.root="";drawResearch()},uFil(){rs.fo=!rs.fo;drawResearch()},
  uCall:e=>openCall(gid(e)),uSteps(e){openCall(startOf(gid(e)).call)},uBack(){Object.assign(rs,{mode:"browse",tab:roleNow()==="visitor"?"home":"topics"});drawResearch()},
  uReg(e){
-  const id=gid(e);if(net&&!net.me){net.want=id;net.gate="join";net.say="";return drawResearch()}if(!net&&rs.role==="visitor"){rs.role="student";rs.me=db.research.me?.name}regForm(id)},
- uOffer:()=>callForm(),uEdit:e=>callForm(gid(e)),uIdea:ideaForm,uDeps:deptForm,uPeople:()=>ACT.uTab({dataset:{v:"people"}}),uStudents:()=>ACT.uTab({dataset:{v:"students"}}),uVerified(){libOf({f:{...noF(),status:"verified"}})},
+  const id=gid(e);if(net&&!net.me){net.idea=false;net.want=id;net.gate="join";net.say="";return drawResearch()}if(!net&&rs.role==="visitor"){rs.role="student";rs.me=db.research.me?.name}regForm(id)},
+ uOffer:()=>callForm(),uEdit:e=>callForm(gid(e)),uIdea:askIdea,uDeps:deptForm,uPeople:()=>ACT.uTab({dataset:{v:"people"}}),uStudents:()=>ACT.uTab({dataset:{v:"students"}}),uVerified(){libOf({f:{...noF(),status:"verified"}})},
  uDepOpen:e=>libOf({topic:gid(e)}),uDept(e){const dept=gid(e);mut("me.dept",{dept},()=>{R().me={...(R().me||{name:""}),dept}})},
  uAdmin:e=>under(e,[["Add departments",deptForm],["Name of the university",()=>ask({title:"Name of the university",label:"Name",ok:"Save",value:orgName()},v=>{net?adm({op:"org",name:v}).then(d=>{if(d){net.org=d.org;drawResearch()}}):change(()=>{R().org=v})})],[careerOn()?"Hide the job message":"Show the job message",()=>{const on=!careerOn();net?adm({op:"career",on}).then(d=>{if(d){net.career=d.career;toast(on?"Students now see the job message":"The job message is hidden")}}):change(()=>{R().career=on})}],["Save students for Excel",saveSheet]]),
  uCallMenu(e){const id=gid(e),c=callOf(id);under(e,[...(rs.mode==="call"?[]:[["Edit",()=>callForm(id)]]),...(net?[["Copy link",()=>copy(linkTo("topic",id))]]:[]),...(net?[["Give it to a student",()=>giveTo(id)]]:[]),[c.open?"Close registration":"Open registration",()=>mut("call.open",{id,open:!c.open},()=>{callOf(id).open=!c.open})],0,["Delete topic",()=>{const n=taken1(c);sure(`Delete ${esc(c.title)}?`,n?"Students who registered lose this topic. Work they handed in stays in the library.":"Nobody has registered for it.","Delete topic",()=>mut("call.drop",{id},()=>{const r=R();r.calls=r.calls.filter(x=>x.id!==id);r.starts=r.starts.filter(s=>s.call!==id)},"Topic deleted"))},"bad"]])},
