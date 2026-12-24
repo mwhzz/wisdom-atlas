@@ -11,8 +11,8 @@ Runs the app for a whole university on one computer. It works on Windows and Lin
    node server/server.mjs
    ```
 
-3. Open http://localhost:8080 and enter the setup code shown in the window. You are now the admin.
-4. Follow the three steps on your dashboard: add departments, invite people, offer the first topic. In **People**, make one join code for each batch and a separate one for each teacher, and choose their department.
+3. Open the link shown in the window. It asks for your name, a username and a password. You are now the admin.
+4. Answer three questions: the name of the university, its departments, and how students join. Your dashboard then shows what is left: invite people and offer the first topic. In **People**, make one join code for each batch and a separate one for each teacher, and choose their department.
 
 ## Let others in the university use it
 
@@ -43,7 +43,9 @@ Others then open `http://` followed by the server's address and `:8080`. You may
 
 | | Student | Teacher | Admin |
 |---|---|---|---|
-| Register for a topic, or suggest one | One at a time | | |
+| Register for a topic, or do an idea of your own | One at a time | | |
+| Give an idea for anyone to do | Up to 10 waiting | | |
+| Turn an idea into a topic, or say no | | In their department | Yes |
 | Offer topics, give them to students | | In their department | Yes |
 | Publish and edit own work | Yes | Yes | Yes |
 | Add topics and departments | | Yes | Yes |

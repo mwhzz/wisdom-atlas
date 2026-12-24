@@ -18,6 +18,8 @@ A university offers topics with a reward. Students pick one, do the work and get
 
 Students, teachers and admins each see only their own dashboard.
 
+Anyone with an idea can send it. They can do it themselves, or leave it to someone else: a teacher adds a reward and it becomes a topic for everyone.
+
 ![The admin's dashboard](docs/admin.png)
 
 The people, topics and rewards in the example are made up.
@@ -29,6 +31,8 @@ Download this repository and open `index.html`. It works offline, in English and
 ## Run it for a university
 
 A small server lets everyone sign in and share the same topics. See [server/README.md](server/README.md).
+
+![Signing in](docs/signin.png)
 
 ## License
 

@@ -152,10 +152,10 @@ const EXTRA=.1,cash=v=>Math.min(1e9,Math.max(0,Math.round(+v)||0)),kindOf=k=>["p
 const costsOf=s=>JSON.parse(s.costs),owed=(c,s)=>{const t=costsOf(s).reduce((a,x)=>a+x.n,0);return(c.amount||0)+(c.back?Math.round(Math.min(t,c.cap||Infinity)*(1+EXTRA)):0)},hasMoney=c=>!!(c.amount||c.back);
 const day1=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?v:"";
 // What anyone sees before signing in: the offers and the department names, and nobody's name.
-function board(){const t=taken(),l=all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own).map(({by,teacher,help,ok,say,...c})=>({...c,topic:deptOf(c.topic),taken:t.get(c.id)||0}));return{topics:allTopics().filter(t=>!t.parent).map(t=>({id:t.id,parent:0,name:t.name,about:t.about,tpl:t.tpl,also:[],layout:null,gaps:[]})),calls:l}}
+function board(){const t=taken(),l=all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own).map(({by,giver,from,teacher,help,ok,say,...c})=>({...c,topic:deptOf(c.topic),taken:t.get(c.id)||0}));return{topics:allTopics().filter(t=>!t.parent).map(t=>({id:t.id,parent:0,name:t.name,about:t.about,tpl:t.tpl,also:[],layout:null,gaps:[]})),calls:l}}
 function uni(u){
  const t=taken(),st=isStaff(u),starts=all("SELECT * FROM starts ORDER BY id").map(s=>{const p=peopleIn(s);return{id:s.id,call:s.call,work:s.work,at:s.at,given:!!s.given,paid:s.paid,costs:costsOf(s),mine:!!u&&p.some(x=>x.id===u.id),names:p.map(x=>x.name),people:p.map(x=>x.id)}}).filter(s=>st||s.mine),seen=new Set(starts.map(s=>s.call));
- return{calls:all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own||st||seen.has(c.id)).map(({by,...c})=>({...c,...(u?{mine:by===u.id}:{teacher:"",help:""}),taken:t.get(c.id)||0})),starts,people:st?all("SELECT id,name,username,batch,dept,role FROM users WHERE off=0 ORDER BY name COLLATE NOCASE"):[]};
+ return{calls:all("SELECT * FROM calls ORDER BY id").map(callRow).filter(c=>!c.own||st||seen.has(c.id)||u&&c.giver===u.id).map(({by,giver,...c})=>({...c,...(u?{mine:by===u.id,gave:giver===u.id}:{teacher:"",help:"",from:""}),taken:t.get(c.id)||0})),starts,people:st?all("SELECT id,name,username,batch,dept,role FROM users WHERE off=0 ORDER BY name COLLATE NOCASE"):[]};
 }
 function changes(u,since,epoch){
  if(u)u=one("SELECT * FROM users WHERE id=?",u.id);
@@ -192,11 +192,18 @@ const DO={
  "work.back"(b,u){const w=one("SELECT * FROM works WHERE id=?",+b.id||0)||no(404,"That work is not here any more.");if(w.owner!==u.id&&!isStaff(u))no(403,"You cannot bring this back.");topic(w.topic);put({...w,gone:0,data:JSON.parse(w.data)})},
  "me.dept"(b,u){if(u.role!=="student"&&u.dept)no(403,"Ask an admin to change your department.");run("UPDATE users SET dept=? WHERE id=?",deptId(b.dept)||no(400,"Choose a department."),u.id);uniChanged()},
  "call.save"(b,u){
-  staff(u);const old=b.id?callOf(b.id):null;if(old)judge(u,old.topic);topic(b.topic);judge(u,+b.topic);
+  staff(u);let old=b.id?callOf(b.id):null;if(old)judge(u,old.topic);topic(b.topic);judge(u,+b.topic);
+  // An idea somebody gave becomes a topic for everyone, and keeps the name of who had it.
+  if(old?.gift&&old.own)old={...old,by:u.id,teacher:u.name,own:false,open:true,ok:true,say:"",at:today()};
   putCall({...(old||{id:newId(),by:u.id,teacher:u.name,open:true,own:false,ok:true,say:"",at:today()}),topic:+b.topic,title:str(b.title,200).trim()||no(400,"Give the topic a name."),about:str(b.about,3000).trim(),kind:kindOf(b.kind),...prize(b),...told(b),due:day1(b.due),seats:Math.min(5000,Math.max(0,Math.round(+b.seats)||0))})},
  "call.open"(b,u){const c=callOf(b.id);judge(u,c.topic);putCall({...c,open:!!b.open})},
- "call.ok"(b,u){const c=callOf(b.id);judge(u,c.topic);if(!c.own)no(400,"Only a student's own idea needs this.");putCall({...c,ok:!!b.ok,say:b.ok?"":str(b.say,600).trim()||no(400,"Write why."),teacher:u.name})},
+ "call.ok"(b,u){const c=callOf(b.id);judge(u,c.topic);if(!c.own)no(400,"Only a student's own idea needs this.");if(c.gift&&b.ok)no(400,"Offer it as a topic instead.");putCall({...c,ok:!!b.ok,say:b.ok?"":str(b.say,600).trim()||no(400,"Write why."),teacher:u.name})},
  "call.drop"(b,u){const c=callOf(b.id);judge(u,c.topic);run("DELETE FROM start_people WHERE start IN (SELECT id FROM starts WHERE call=?)",c.id);run("DELETE FROM starts WHERE call=?",c.id);run("DELETE FROM calls WHERE id=?",c.id);uniChanged()},
+ // Only the idea: nobody has to be free for it, and any student may do it later.
+ "call.gift"(b,u){
+  if(isStaff(u))no(400,"This is for students. Offer a topic instead.");topic(b.topic);if(all("SELECT * FROM calls").map(callRow).filter(c=>c.gift&&c.own&&!c.say&&c.giver===u.id).length>=10)no(400,"You have 10 ideas waiting. Let your teachers read those first.");const id=newId();
+  putCall({id,topic:+b.topic,by:0,giver:u.id,from:u.name,gift:true,teacher:"",open:false,own:true,ok:false,say:"",at:today(),title:str(b.title,200).trim()||no(400,"Give the topic a name."),about:str(b.about,3000).trim(),kind:kindOf(b.kind),reward:"",amount:0,back:false,cap:0,due:"",seats:0});return{id}},
+ "gift.drop"(b,u){const c=callOf(b.id);if(!c.gift||!c.own||c.giver!==u.id)no(403,"This cannot be taken back.");run("DELETE FROM calls WHERE id=?",c.id);uniChanged()},
  "call.own"(b,u){
   if(isStaff(u))no(400,"This is for students. Offer a topic instead.");free1([u.id]);topic(b.topic);const id=newId();
   putCall({id,topic:+b.topic,by:u.id,teacher:"",open:false,own:true,ok:false,say:"",at:today(),title:str(b.title,200).trim()||no(400,"Give the topic a name."),about:str(b.about,3000).trim(),kind:kindOf(b.kind),reward:"",amount:0,back:false,cap:0,due:"",seats:1});return{id:begin(id,[u.id])}},
@@ -300,5 +307,5 @@ function dailyCopy(){try{const f=path.join(BACKUPS,`wisdom-${today()}.db`);if(!f
 dailyCopy();setInterval(dailyCopy,36e5).unref();
 const server=CERT?https.createServer({cert:fs.readFileSync(CERT),key:fs.readFileSync(CERT_KEY)},handle):http.createServer(handle);
 server.requestTimeout=72e5;server.on("error",e=>{console.error(e.code==="EADDRINUSE"?`Port ${PORT} is already in use. Set another PORT.`:e);process.exit(1)});
-server.listen(PORT,HOST,()=>{const p=server.address().port,local=/^(127\.|localhost|::1)/.test(HOST);console.log(`Wisdom Atlas is running at ${CERT?"https":"http"}://${local||HOST==="0.0.0.0"?"localhost":HOST}:${p}`);if(!hasUsers())console.log(`Setup code: ${fs.readFileSync(SETUP,"utf8").trim()}  (also in ${SETUP})`);if(!local&&!CERT&&!PROXY)console.warn("Warning: passwords travel unprotected without HTTPS. See server/README.md.")});
+server.listen(PORT,HOST,()=>{const p=server.address().port,local=/^(127\.|localhost|::1)/.test(HOST);console.log(`Wisdom Atlas is running at ${CERT?"https":"http"}://${local||HOST==="0.0.0.0"?"localhost":HOST}:${p}`);if(!hasUsers()){const c=fs.readFileSync(SETUP,"utf8").trim();console.log(`Setup code: ${c}  (also in ${SETUP})\nOr open this link to set it up: ${CERT?"https":"http"}://${local||HOST==="0.0.0.0"?"localhost":HOST}:${p}/#setup=${c}`)};if(!local&&!CERT&&!PROXY)console.warn("Warning: passwords travel unprotected without HTTPS. See server/README.md.")});
 const stop=()=>{server.close(()=>{db.close();process.exit(0)});server.closeAllConnections()};process.on("SIGINT",stop);process.on("SIGTERM",stop);

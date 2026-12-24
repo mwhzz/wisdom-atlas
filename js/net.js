@@ -57,16 +57,17 @@ async function sync(force){
 setInterval(()=>{if(!document.hidden&&net?.ready)sync()},2e4);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&net?.ready)sync()});
 
-async function enter(d){
- clearTimeout(pt);const want=net.want;Object.assign(net,{me:d.user,setup:d.setup,open:d.open,signup:d.signup,org:d.org||"",career:!!d.career,want:0,drev:0,dsent:undefined,maxFile:d.maxFile,down:false,gate:"",say:"",ready:false,ver:0,epoch:"",data:{...emptyResearch(),...d.board}});rs={...rs,tab:"",all:false,bd:undefined,topic:0,work:0,mode:"browse",q:"",f:noF(),me:d.user?.name};
+// fresh: the account was made a moment ago, so the first steps are shown.
+async function enter(d,fresh){
+ clearTimeout(pt);const want=net.want;Object.assign(net,{me:d.user,setup:d.setup,open:d.open,signup:d.signup,org:d.org||"",career:!!d.career,want:0,drev:0,dsent:undefined,maxFile:d.maxFile,down:false,gate:"",say:"",ready:false,ver:0,epoch:"",data:{...emptyResearch(),...d.board}});rs={...rs,tab:"",all:false,bd:undefined,topic:0,work:0,mode:"browse",q:"",f:noF(),me:d.user?.name,hello:fresh&&d.user&&!want&&!net.idea?"1":""};
  if(d.user){const s=await kvGet(draftKey()).catch(()=>null);if(s)try{const x=JSON.parse(s),old=x.blocks?{rev:0,sent:false,draft:x}:x;Object.assign(net,{drev:old.rev,dsent:old.sent});net.data.draft=old.draft}catch(e){}if(net.dsent!==false)net.dsent=true}
- if(d.user||d.open)await sync();if(d.user&&net.dsent===false)await pullDraft().catch(()=>{});redraw();if(net.idea&&d.user){net.idea=false;if(roleNow()==="student"&&!myStart())ideaForm()}else if(want&&d.user&&callOf(want)){if(roleNow()==="student")regForm(want);else openCall(want)}
+ if(d.user||d.open)await sync();if(d.user&&net.dsent===false)await pullDraft().catch(()=>{});redraw();if(net.idea&&d.user){net.idea=false;if(roleNow()==="student")ideaForm()}else if(want&&d.user&&callOf(want)){if(roleNow()==="student")regForm(want);else openCall(want)}
 }
 async function netStart(){
  if(!document.querySelector('meta[name="atlas-server"]'))return;net={data:emptyResearch(),ver:0};document.body.dataset.net="1";
  try{await enter(await call("me"))}catch(e){net.down=true}readHash();
 }
-function readHash(){const m=/^#(join|reset|topic)=([\w-]+)$/.exec(location.hash);if(!net||!m)return;history.replaceState(null,"",location.pathname);if(m[1]==="topic"){if(callOf(+m[2])&&!net.setup){net.gate="";rs.call=+m[2];rs.mode="call"}else net.want=+m[2];return drawResearch()}net.gate=m[1];net.code=m[2];drawResearch()}
+function readHash(){const m=/^#(join|reset|setup|topic)=([\w-]+)$/.exec(location.hash);if(!net||!m)return;history.replaceState(null,"",location.pathname);if(m[1]==="topic"){if(callOf(+m[2])&&!net.setup){net.gate="";rs.call=+m[2];rs.mode="call"}else net.want=+m[2];return drawResearch()}if(m[1]==="setup"&&!net.setup)return drawResearch();net.gate=m[1];net.code=m[2];drawResearch()}
 addEventListener("hashchange",readHash);
 
 // Files go straight to the server, with progress for large ones.
@@ -81,24 +82,7 @@ async function bringIn(r){
  const n=works.length,ok=works.filter(w=>w.title.trim()&&w.by.trim()&&w.blocks.some(filled)),d=await netDo("import",{topics:r.topics,works:ok,calls:r.calls||[]});if(!d.error)toast(`${plural(ok.length,"work")} copied, not verified yet${n>ok.length?`. ${n-ok.length} had no title or writer and stayed here.`:""}`);
 }
 
-// Signing in
-const inp1=(n,l,a="")=>`<label>${l}<input name="${n}" required ${a}></label>`,PW='type="password" minlength="8" autocomplete="new-password"',ID='autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3"';
-const GATES={
- login:["Sign in",()=>inp1("username","Username",ID+" autofocus")+inp1("password","Password",'type="password" autocomplete="current-password"'),"Sign in",'<button type="button" class="ghost" data-act="nGate" data-v="join">Make an account</button><button type="button" class="ghost" data-act="nGate" data-v="reset">Forgot password</button>'],
- join:["Make your account",()=>`${net.want&&callOf(net.want)?`<p>Then you can start <b dir="auto">${esc(callOf(net.want).title)}</b>.</p>`:""}${net.signup&&!net.code?`<label>Department<select name="dept" required><option value="">Choose</option>${kids(0).map(t=>`<option value="${t.id}"${rootOf(callOf(net.want)?.topic)?.id===t.id?" selected":""}>${esc(t.name)}</option>`).join("")}</select></label>`:inp1("code","Join code from your teacher",`autocomplete="off" value="${esc(net.code||"")}"${net.code?"":" autofocus"}`)}`+inp1("name","Your name",'autocomplete="name"'+(net.code?" autofocus":""))+inp1("username","Username, such as your student ID",ID)+inp1("password","Password, at least 8 characters",PW),"Create account",'<button type="button" class="ghost" data-act="nGate" data-v="login">I already have an account</button>'],
- reset:["Choose a new password",()=>`<p>Ask your admin for a reset code. It works for one day.</p>`+inp1("code","Reset code",`autocomplete="off" value="${esc(net.code||"")}"`)+inp1("password","New password, at least 8 characters",PW),"Save and sign in",'<button type="button" class="ghost" data-act="nGate" data-v="login">Back to sign in</button>'],
- setup:["Set up this server",()=>`<p>You will be the admin. The setup code is in the window where the server started, and in setup-code.txt inside its data folder.</p>`+inp1("code","Setup code",'autocomplete="off" autofocus')+inp1("name","Your name",'autocomplete="name"')+inp1("username","Username",ID)+inp1("password","Password, at least 8 characters",PW),"Create admin account",""]
-};
-function gateHTML(){
- if(net.down)return`<div class="zero"><h2>The server cannot be reached.</h2><p>Check your connection and try again.</p><div><button class="solid" data-act="nRetry">Try again</button></div></div>`;
- const k=net.setup?"setup":net.gate||"login",[t,f,ok,more]=GATES[k];
- return`<form class="gate" data-gate="${k}"><h1>${t}</h1>${net.say?`<p class="say">${esc(net.say)}</p>`:""}${f()}<p class="err" role="alert" hidden></p><button class="solid">${ok}</button><footer>${more}${!net.setup&&(net.open||net.data.calls.length)?'<button type="button" class="ghost" data-act="nGate" data-v="">See the topics</button>':""}</footer></form>`;
-}
-const gated=()=>net&&(net.down||net.setup||net.gate||!net.me&&!net.open&&!net.data.calls.length);
-$("research").addEventListener("submit",async e=>{
- const f=e.target.closest("[data-gate]");if(!f)return;e.preventDefault();const b=f.querySelector(".solid"),err=f.querySelector(".err");b.disabled=true;err.hidden=true;
- try{const d=await call(f.dataset.gate,Object.fromEntries(new FormData(f)));net.code="";await enter(d)}catch(x){err.textContent=x.message;err.hidden=false;b.disabled=false}
-});
+const PW='type="password" minlength="8" autocomplete="new-password"';
 const ROLE={student:"Student",teacher:"Teacher",admin:"Admin"};
 function startHTML(){return staff()?`<div class="zero"><h2>Start with a department.</h2><p>Open topics inside it as deep as you need. Students then add their work under each one.</p><div><button class="solid" data-act="uDeps">Add your departments</button>${admin1()?`${db.research.topics.length?'<button class="soft" data-act="nBring">Copy research from this browser</button>':""}<button class="soft" data-act="nExample">Add the drone example</button>`:""}</div></div>`:'<div class="zero"><h2>There are no topics yet.</h2><p>Your teachers add the departments and topics. Come back soon.</p></div>'}
 
@@ -127,10 +111,10 @@ function passForm(){
 }
 function teamForm(id){const w=workOf(id);openDialog(`<h2>Who can edit this</h2><p>Add your teammates by username. They can edit, but only you can change this list.</p><label>Usernames, one on each line<textarea name="names" rows="5" autocapitalize="none" spellcheck="false" autofocus>${esc((w.team||[]).join("\n"))}</textarea></label>${FOOT("Save")}`,d=>{netDo("work.team",{id,names:d.names.split(/[\s,]+/).filter(Boolean)}).then(r=>!r.error&&toast("Team saved"))})}
 Object.assign(ACT,{
- nGate(e){net.gate=e.dataset.v;net.say="";drawResearch()},async nRetry(){try{await enter(await call("me"))}catch(e){toast(e.message)}},
+ async nRetry(){try{await enter(await call("me"))}catch(e){toast(e.message)}},
  nMine(){libOf({f:{...noF(),mine:true}})},nCheck(){libOf({f:{...noF(),check:true}})},
  nPeople(){ACT.uTab({dataset:{v:"people"}})},nCode:codeForm,nCopy:e=>copy(linkTo("join",e.dataset.v)),nCodeDrop(e){const c=e.dataset.v;sure("Stop this code?","People who already joined keep their accounts.","Stop code",()=>adm({op:"code.drop",code:c}))},
  nUser(e){const u=net.adm.users.find(x=>x.id===+e.dataset.id);under(e,[["Reset password",()=>adm({op:"user.reset",id:u.id}).then(r=>r?.code&&showCode("reset","Reset code for "+esc(u.name),r.code))],0,u.off?["Turn account on",()=>adm({op:"user.off",id:u.id,off:false})]:["Turn account off",()=>sure(`Turn off ${esc(u.name)}?`,"They are signed out and cannot sign in. Their work stays.","Turn off",()=>adm({op:"user.off",id:u.id,off:true})),"bad"]])},
- nMe:e=>under(e,[["Everything you wrote",ACT.nMine],["Change password",passForm],0,["Sign out",async()=>{keepNow();await pushDraft();try{await enter(await call("logout",{}))}catch(x){toast(x.message)}}]]),
+ nMe:e=>under(e,!net?[...Object.entries(ROLE).filter(([k])=>k!==rs.role).map(([v,n])=>["See it as: "+n,()=>ACT.rRole({dataset:{v}})]),0,["Sign out",()=>ACT.rRole({dataset:{v:"visitor"}})]]:[["Everything you wrote",ACT.nMine],["Change password",passForm],0,["Sign out",async()=>{keepNow();await pushDraft();try{await enter(await call("logout",{}))}catch(x){toast(x.message)}}]]),
  nBring:()=>bringIn(db.research),nExample:()=>bringIn(sampleResearch())
 });

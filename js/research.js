@@ -34,7 +34,7 @@ function cleanResearch(d){
  o.topics=a(d.topics).map(t=>({id:+t.id||uid(),name:s(t.name),parent:+t.parent||0,also:a(t.also).map(Number),about:s(t.about),tpl:LAYOUTS[t.tpl]?t.tpl:"general",layout:Array.isArray(t.layout)?t.layout.filter(x=>BLOCKS[x?.[0]]).map(x=>[x[0],s(x[1])]):null,gaps:a(t.gaps).map(g=>({id:+g.id||uid(),text:s(g.text)}))}));
  const ids=new Set(o.topics.map(t=>t.id));o.topics.forEach(t=>{if(t.parent&&!ids.has(t.parent))t.parent=0;t.also=t.also.filter(x=>ids.has(x)&&x!==t.id)});
  o.works=a(d.works).map(work).filter(w=>ids.has(w.topic));if(d.draft&&ids.has(+d.draft.topic))o.draft={...work(d.draft),start:+d.draft.start||0,rev:+d.draft.rev||0};
- const day=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:"";o.calls=a(d.calls).filter(c=>ids.has(+c.topic)).map(c=>({id:+c.id||uid(),topic:+c.topic,title:s(c.title),about:s(c.about),kind:WORK_KIND[c.kind]?c.kind:"paper",reward:s(c.reward),amount:Math.max(0,+c.amount||0),back:!!c.back,cap:Math.max(0,+c.cap||0),due:day(c.due),seats:Math.max(0,+c.seats||0),open:c.open!==false,own:!!c.own,needs:s(c.needs),checks:s(c.checks),help:s(c.help),ok:c.ok!==false,say:s(c.say),teacher:s(c.teacher),mine:!!c.mine,at:day(c.at)}));
+ const day=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:"";o.calls=a(d.calls).filter(c=>ids.has(+c.topic)).map(c=>({id:+c.id||uid(),topic:+c.topic,title:s(c.title),about:s(c.about),kind:WORK_KIND[c.kind]?c.kind:"paper",reward:s(c.reward),amount:Math.max(0,+c.amount||0),back:!!c.back,cap:Math.max(0,+c.cap||0),due:day(c.due),seats:Math.max(0,+c.seats||0),open:c.open!==false,own:!!c.own,gift:!!c.gift,gave:!!c.gave,from:s(c.from),needs:s(c.needs),checks:s(c.checks),help:s(c.help),ok:c.ok!==false,say:s(c.say),teacher:s(c.teacher),mine:!!c.mine,at:day(c.at)}));
  const cs1=new Set(o.calls.map(c=>c.id));o.starts=a(d.starts).filter(x=>cs1.has(+x.call)).map(x=>({id:+x.id||uid(),call:+x.call,names:a(x.names).map(s),people:[],mine:!!x.mine,work:+x.work||0,at:day(x.at),given:!!x.given,paid:+x.paid||0,costs:a(x.costs).map(y=>({t:s(y.t),n:Math.max(0,+y.n||0),file:file(y.file)}))}));o.org=s(d.org);o.career=!!d.career;o.example=!!d.example;if(d.me)o.me={name:s(d.me.name),dept:+d.me.dept||0};return o;
 }
 
@@ -167,7 +167,7 @@ const mapKey=()=>"m"+rs.topic;
 function drawResearch(){
  const el=$("research"),top=el.scrollTop;document.body.dataset.role=roleNow();document.body.dataset.part=gated()||!inLib()?"desk":"lib";
  if(!net)try{localStorage.setItem("wisdomAtlasRole",rs.role)}catch(e){}
- if(gated())return void(el.innerHTML=gateHTML(),el.querySelector("[autofocus]")?.focus());
+ if(gated())return drawGate(el);gs={};
  if(!net&&!R().topics.length)return void(el.innerHTML=`<div class="zero first"><h1>One place for everything your university finds out.</h1><p>Teachers offer topics, students register and hand in their work, and every finished paper stays here for the next batch.</p><div><button class="solid" data-act="uDeps">Add your departments</button><button class="soft" data-act="rPapers">See an example university</button></div></div>`);
  if(rs.mode==="read"&&!workOf(rs.work)||rs.mode==="edit"&&!R().draft||rs.mode==="call"&&!callOf(rs.call))rs.mode="browse";const lib1=inLib(),d=scope1(),where1=[rs.mode,uniTab(),rs.topic,rs.work,rs.call,rs.view].join();if(lib1&&d&&!inScope()(rs.topic))rs.topic=d;
  const o=(k,l,first)=>`<select data-rf="${k}" aria-label="${first}"><option value="">${first}</option>${l.map(([v,n])=>`<option value="${esc(v)}"${String(v)===String(rs.f[k])?" selected":""}>${esc(n)}</option>`).join("")}</select>`,W=R().works,same=l=>uniq(l).sort().map(x=>[x,x]),fo=rs.fo||["root","kind","status","batch","lang"].some(k=>rs.f[k]),dn=topicOf(myDept())?.name;
@@ -239,7 +239,7 @@ Object.assign(ACT,{
  rTopic(e){rs.topic=gid(e);rs.mode="browse";rs.tab="lib";if(rs.topic&&!inScope()(rs.topic))rs.all=true;rs.q="";rs.f=noF();if(rs.topic&&e.closest(".tree,.crumbs,.sub,.lead,.mute")&&!e.closest(".tree"))rs.view="page";drawResearch()},
  rOpen(e){if(mapDrag.moved)return;rs.topic=gid(e);rs.view="page";drawResearch()},
  rFold(e){rs.shut[gid(e)]=!e.dataset.shut;drawResearch()},rMapFold(e){rs.shut["m"+gid(e)]=!e.dataset.shut;resBody();mapFit()},
- rView(e){rs.view=e.dataset.v;drawResearch()},rRole(e){Object.assign(rs,{role:e.dataset.v,tab:"",mode:"browse",all:false,topic:0,bd:undefined});drawResearch()},rFit:mapFit,rZoom:e=>mapZoom(+e.dataset.v),
+ rView(e){rs.view=e.dataset.v;drawResearch()},rRole(e){Object.assign(rs,{gate:"",hello:"",role:e.dataset.v,tab:"",mode:"browse",all:false,topic:0,bd:undefined});drawResearch()},rFit:mapFit,rZoom:e=>mapZoom(+e.dataset.v),
  rClear(){rs.q="";rs.f=noF();drawResearch()},
  rWork(e){rs.work=gid(e);rs.mode="read";drawResearch()},rNew:e=>startWork(gid(e)),rResume(){rs.mode="edit";drawResearch()},rLeave(){const d=R().draft;rs.topic=d.topic;rs.mode="browse";if(R().starts.some(s=>s.mine&&(s.id===d.start||s.work&&s.work===d.from)))rs.tab="home";drawResearch();toast("Kept as unfinished work")},
  rDiscard(){const f=R().draft.from;sure("Discard this?",f?"The published version stays as it was.":"What you wrote here will be removed.","Discard",()=>{R().draft=null;keep();rs.mode=f?"read":"browse";drawResearch()})},
