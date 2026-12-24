@@ -176,7 +176,7 @@ function drawResearch(){
  <aside><ul class="tree">${d?"":`<li><div class="${rs.topic?"":"on"}" style="--d:0"><span class="tw"></span><button data-act="rTopic" data-id="0"><span>All topics</span></button></div></li>`}${treeHTML()}</ul>${staff()?`<button class="ghost addt" data-act="rSub" data-id="${rs.topic}">${icon("plus")}${rs.topic?"Add topic inside":"Add department"}</button>`:""}
  ${R().draft?`<button class="resume" data-act="rResume"><small>Unfinished work</small><b>${esc(R().draft.title||"Untitled")}</b></button>`:""}</aside>
  <div class="rbar"><div class="seg" id="rView">${[["page","Page"],["map","Map"]].map(([k,n])=>`<button data-act="rView" data-v="${k}" class="${rs.view===k?"on":""}" aria-pressed="${rs.view===k}">${n}</button>`).join("")}</div></div><section id="rMain"></section></div>`);
- resBody();el.scrollTop=drawResearch.at===where1?top:0;drawResearch.at=where1;
+ resBody();el.scrollTop=drawResearch.at===where1?top:0;drawResearch.at=where1;livePeak();
 }
 
 // Actions

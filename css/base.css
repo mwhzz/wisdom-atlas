@@ -73,7 +73,7 @@ dialog .seg label{display:block;cursor:pointer}dialog .seg{justify-self:start}
 .cl{flex:1;display:grid;align-content:start;gap:12px}.cl>div{display:flex;gap:9px}.cl>div>div{flex:1;min-width:0;overflow-wrap:anywhere}.cl p{color:var(--text)}.cl .mute{color:var(--mute)}.cl .sq{width:26px;height:26px;color:var(--mute)}.cl .ic{width:14px}
 @media(max-width:759px){.big:not(.av){height:50px;padding:0 14px}.big:not(.av) input{font-size:16px}}
 /* Cards fade out under the top bar instead of showing between it and the search box. */
-body:after{content:"";position:fixed;inset:12px 28px auto 12px;height:78px;border-radius:22px 0 0;z-index:4;background:var(--canvas);pointer-events:none}
+body:after{content:"";position:fixed;inset:12px 28px auto 12px;height:80px;border-radius:22px 0 0;z-index:4;background:linear-gradient(var(--canvas) 62px,transparent);pointer-events:none}
 @media(max-width:759px){body:after{inset:0 0 auto;height:71px;border-radius:0}}
 @media print{body:after{display:none!important}}
 .p{top:calc(var(--port,19px) - 5px)}

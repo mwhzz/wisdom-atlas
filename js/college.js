@@ -59,15 +59,30 @@ const PEAK=(()=>{
  const W=900,ROWS=54,hill=(x,y,cx,cy,w,h)=>h*Math.exp(-((x-cx)**2+((y-cy)*1.15)**2)/w),fold=(x,y,f,p)=>1-Math.abs(Math.sin(x*f+Math.sin(y*f*.7+p)*1.3+p));
  const up=(x,y)=>{const b=hill(x,y,.12,.4,.022,.62)+hill(x,y,.1,.42,.1,.46)+hill(x,y,-.38,.52,.045,.36)+hill(x,y,.58,.3,.05,.4)+hill(x,y,.42,.72,.05,.2)+hill(x,y,-.72,.25,.06,.24);
   return b*(.66+.22*fold(x,y,9,.4)+.13*fold(x+y,y,19,1.7)+.06*fold(x-y,y,41,.9))+.012*fold(x,y,13,2)};
- let l="",top=[0,1e3];
- for(let r=0;r<ROWS;r++){const y=r/(ROWS-1),sc=.62+.5*y,base=250+330*y**1.35,p=[];
-  for(let i=0;i<=230;i++){const x=i/95-1,X=W/2+x*W*.62*sc,Y=base-up(x,y)*330*sc;p.push(X.toFixed(1)+" "+Y.toFixed(1));if(Y<top[1])top=[X,Y]}
-  l+=`<path d="M${p.join("L")}"/>`}
- return{l,x:top[0],y:top[1]};
+ const N=231,at=new Float32Array(ROWS*N*4);let top=[0,1e3],k=0;
+ for(let r=0;r<ROWS;r++){const y=r/(ROWS-1),sc=.62+.5*y,base=250+330*y**1.35;
+  for(let i=0;i<N;i++,k+=4){const x=i/95-1,h=up(x,y);at[k]=W/2+x*W*.62*sc;at[k+1]=base;at[k+2]=h*330*sc;at[k+3]=Math.max(0,1-h*2.6)*sc;if(base-at[k+2]<top[1])top=[at[k],base-at[k+2]]}}
+ return{at,N,ROWS,x:top[0],y:top[1]};
 })();
 function summit(l){
  const c=[...l].sort((a,b)=>b.amount-a.amount)[0];
- return`<div class="peak"><svg viewBox="0 0 900 600" aria-hidden="true"><defs><linearGradient id="pk" gradientUnits="userSpaceOnUse" x1="0" y1="${PEAK.y|0}" x2="0" y2="590"><stop stop-color="#fff6e0"/><stop offset=".3" stop-color="#d9d3bd" stop-opacity=".8"/><stop offset=".62" stop-color="#8fae9f" stop-opacity=".42"/><stop offset="1" stop-color="#8fae9f" stop-opacity="0"/></linearGradient></defs><g stroke="url(#pk)">${PEAK.l}</g></svg>${c?.amount?`<button class="top1" style="left:${(PEAK.x/9).toFixed(2)}%;top:${(PEAK.y/6).toFixed(2)}%" data-act="uCall" data-id="${c.id}"><span><small>Highest reward</small><b>${taka(c.amount)}</b></span><i></i></button>`:""}</div>`;
+ return`<div class="peak"><canvas aria-hidden="true"></canvas>${c?.amount?`<button class="top1${livePeak.up?" up":""}" style="left:${(PEAK.x/9).toFixed(2)}%;top:${(PEAK.y/6).toFixed(2)}%" data-act="uCall" data-id="${c.id}"><span><small>Highest reward</small><b>${taka(c.amount)}</b></span><i></i></button>`:""}</div>`;
+}
+// The mountain rises once, then slow waves pass over the low ground. It rests while nobody can see it, and for good on a computer that cannot keep up.
+function livePeak(){
+ cancelAnimationFrame(livePeak.f);livePeak.eye?.disconnect();const cv=document.querySelector(".peak canvas");if(!cv)return;
+ const g=cv.getContext("2d"),{at,N,ROWS}=PEAK,still=matchMedia("(prefers-reduced-motion:reduce)").matches,ink=getComputedStyle(cv).getPropertyValue("--ink")||"#081a16";let seen=true,last=0,slow=0;
+ let t0=0;const rise=t=>still||livePeak.up?1:!t0?0:1-(1-Math.min(1,Math.max(0,(t-t0)/1900)))**4;
+ function paint(t){
+  const d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,z=w/900*d,W=Math.round(w*d),H=Math.round(cv.clientHeight*d);if(!W)return;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  g.setTransform(z,0,0,z,0,0);g.clearRect(0,0,900,600);const c=g.createLinearGradient(0,PEAK.y,0,590);[[0,"#fff6e0"],[.3,"#d9d3bdcc"],[.62,"#8fae9f6b"],[1,"#8fae9f00"]].forEach(x=>c.addColorStop(...x));
+  g.strokeStyle=c;g.fillStyle=ink;g.lineWidth=innerWidth<760?1.3:1.05;g.lineJoin="round";const up=rise(t),s=still?0:t/1000;
+  for(let r=0,k=0;r<ROWS;r++){g.beginPath();for(let i=0;i<N;i++,k+=4){const x=at[k],v=at[k+3],y=at[k+1]-at[k+2]*up-(v?v*(5.5*Math.sin(x*.016+r*.21-s*.85)+3*Math.sin(x*.031-r*.13+s*.6)):0);i?g.lineTo(x,y):g.moveTo(x,y)}g.fill();g.stroke()}
+  if(up===1&&!livePeak.up||still)livePeak.up=true;if(up>.8)cv.nextElementSibling?.classList.add("up");
+ }
+ const step=t=>{if(!cv.isConnected||!seen)return;if(t-last>30||rise(t)<1){if(last&&t-last>90&&++slow>20&&livePeak.up)return;last=t;paint(t)}livePeak.f=requestAnimationFrame(step)};
+ paint(0);livePeak.eye=new ResizeObserver(()=>paint(t0?performance.now():0));livePeak.eye.observe(cv);if(still)return;
+ const io=new IntersectionObserver(([e])=>{seen=e.isIntersecting;cancelAnimationFrame(livePeak.f);if(seen){last=0;t0||=performance.now();livePeak.f=requestAnimationFrame(step)}});io.observe(cv);const ro=livePeak.eye;livePeak.eye={disconnect(){ro.disconnect();io.disconnect()}};
 }
 const finished=()=>[...R().works].filter(w=>w.status==="verified").sort((a,b)=>(b.when||"").localeCompare(a.when||"")||b.id-a.id);
 
